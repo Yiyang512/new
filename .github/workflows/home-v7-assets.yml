@@ -1,0 +1,92 @@
+name: Deploy homepage V7 optimized media
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/home-v7-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: homepage-v7-assets
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            home-v5
+            home-v7
+            .github/workflows
+          fetch-depth: 1
+      - name: Install media tools
+        run: |
+          python3 -m pip install Pillow
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Generate verified original video frames and opaque logo videos
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures,hashlib,io,json,pathlib,subprocess,tempfile,urllib.request,time
+          from PIL import Image,ImageSequence
+          out=pathlib.Path("home-v7")
+          if out.exists() and any(out.iterdir()): raise RuntimeError("home-v7 already exists")
+          out.mkdir(exist_ok=True)
+          rows=[["y7lPLCQO7eY","6520064739b3af10abb5a1dea9183700147ff9b4cc181bac25af7d5cbc7ef814"],["DSf2kakLIRo","d6b68b68511c06edf8d6872537e8aae33a371337e67d874bb9650aecc61b4654"],["ajmID78j0tw","d79411c6768a441a101439338a7068d5e0817df4fb0f98f8bcebdca8bbde8e34"],["3S4nZCCe9TQ","0ef9822c050f6866517f3103d3fb5d0cc34ad58880f758cddf5ca0d51b14d4cd"],["2jkxr0pzplk","8cf6c0fd8f800aa41b2aab14e081804503cf92d6876643cab3944b3e4afe488d"],["S5Ar2rHGQo8","bf44e6abef3773945ec0b2934c41aafd952cc878d4fd838c0f1029b5a01e9b6d"],["UXUzvrUPrzA","43c4846d7080bde8bdfd877662d47ab64485a5be36d24f7bd4d6e60795e9ea35"],["L_2vSjCAF7M","9e710c07da5a6b2860f8898d4903904d9ced1ce039afc20cfc23e99a6fda14a5"],["oS3ITxsUadU","3e3252b50bc57b050c3bcfb02175bdd5bdd0a21e237323f4250602641fbd8bc3"],["9YHPncdf4QQ","6995a76b09847438f6ffab0d55e3c9a7ba4caf6e19469d260c52d878dfa9bbab"],["tqDM6-sTbBg","f16934a74d7254ce840357df48b974e3dbf6b7182c8aa25c0cb63e1b82bf8553"],["Sx9yPWIweFs","1c24f2a70abc00c90a05816e021f6a3a2d3b61a84ff0845c1c349cd463de8226"],["-kZqBVS0tYA","de85d9f964103906e6bb3b0d8bd95eecc1a6d2847a01e1bef67ced45ed174931"],["xN2xVfW8luU","16fd4644e24faaac1ff35d0638544934fcd67297a0321c915023c34f4ce8848b"],["4CcYqDf6B9E","ae81651746bf531adc8e23bf27ceaa486992f70b8d5e46e6e61d35751158cb1f"],["4eQOovQiIAg","b48e770df0e4cddf1ce558dced3f3646b18201db5723b34fb6ede7ba194c2152"],["UgriplYHqUc","1177d35e60c5c6dcd5186e5e8c93c7a209268b5790197772765f91e92bba663d"],["dZRdHduiyDA","65d353673d10abdad07655bcd0b51f3033d8bf96ff5d6f126a1af02683c13d12"],["zxjwsTrBky8","d6bc184f4be88384a8f2d5dbc028c5781494feb4b3f4e71f6f4cdb4d2aad5152"],["rJ_Al5JPHGc","7e07bf8591971170077de8e0c61362d52ed6fe12e96fc11177eeccf62d07f023"],["6xJX1_TZWZ4","2b4814e0e93cd43def55238a131ed589ec76da0f7dddc2782c10d56870b6fa66"],["UZ55227es_U","3ebbf36b3f37a21d0e25ee8c38bec208e4c5f5afe7e22cb9e2d73d53688a1aef"],["EzZsKEm1cm8","8422e49dadb77e7972dc9a60bdb2d8958988aad1a3e64f7cb07c02ee6cf6c3cd"],["wHcE49iJmGo","f0e08d2c6e67c2da04c1d196d794926b263d4b4ec5a417e4bc01a2a2bfdb71c6"],["KU-oE74usm0","f77a7ce6c86e1b7951e03f2dd5caeba3bf43ba1157c6bbfb1ed15d600c0169bb"],["NcxVtX1ljOA","82cd6d622c3cdf7424d6f055d6a2c2d9d0ef2cf9fce240e9e2e2360d83003d82"],["vpRdEKeg7a8","0b0e0f2ed73a85b3e5aea40024214a9e5f1e8be2c62a2392b2095db683d18eca"],["8xuskwzw3gU","15fa7f63c30a3dfab673ab0cbc139e98da8b54b7bfefad6e5b80324b76eef2b9"],["l5KmxSxGWlY","5188860833b21678d0db4cc4a1fce1439225bc6c3e488f36e6e18f5dd6f5e2f5"],["HJDBF7JcXtQ","b75df0825280418c6a0d1188f4096860c4e1ec2086bbf773d27f8d313d2b9d03"],["wDdxU-kfIHM","012eb539040317e8ff64fa7d125fb33db7da59bcb187588c6e8b701cbddd42ba"],["schPmOat3ho","29741c739b1a75fc6acf031c059d550a245af790823b0239904e4ce46b3c2548"]]
+          def thumb(row):
+              vid,expected=row
+              for attempt in range(3):
+                  try:
+                      req=urllib.request.Request("https://i.ytimg.com/vi/"+vid+"/maxres2.jpg",headers={"User-Agent":"Mozilla/5.0","Accept":"image/jpeg"})
+                      with urllib.request.urlopen(req,timeout=30) as r: raw=r.read(2_000_000)
+                      if hashlib.sha256(raw).hexdigest()!=expected: raise ValueError("Frame changed")
+                      im=Image.open(io.BytesIO(raw)).convert("RGB")
+                      assert im.width>=640 and im.height>=360
+                      im.thumbnail((640,640),Image.Resampling.LANCZOS)
+                      p=out/(vid+".webp");im.save(p,"WEBP",quality=82,method=3)
+                      assert p.stat().st_size<len(raw)
+                      return {"id":vid,"file":p.name,"original_bytes":len(raw),"size":p.stat().st_size}
+                  except Exception as e:
+                      if attempt==2:
+                          p=out/(vid+".webp")
+                          if p.exists():p.unlink()
+                          return {"id":vid,"error":str(e)}
+                      time.sleep(1)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool: thumbs=list(pool.map(thumb,rows))
+          logos=[]
+          for name,expected in [("savoirnest-logo","9b14dc1f36e518ae5d25304526b6e3e20338a87f282e620d2cc1844752ff78ce"),("immp-logo","d717b0dff61fc49c0691968740a17ae7b9c20a9b38e7b64467d65b31f00064cb")]:
+              raw=(pathlib.Path("home-v5")/(name+".webp")).read_bytes()
+              assert hashlib.sha256(raw).hexdigest()==expected
+              im=Image.open(io.BytesIO(raw)); assert im.info.get("loop")==0
+              with tempfile.TemporaryDirectory() as d:
+                  tmp=pathlib.Path(d);lines=[];duration=0
+                  for i,fr in enumerate(ImageSequence.Iterator(im)):
+                      fr.load(); assert fr.convert("RGBA").getextrema()[3][0]==255
+                      ms=fr.info["duration"];duration+=ms
+                      fr.convert("RGB").save(tmp/f"{i:04}.png")
+                      lines.extend([f"file '{i:04}.png'","option framerate 100",f"duration {ms/1000:.3f}"])
+                  lines.extend([f"file '{i:04}.png'","option framerate 100"])
+                  (tmp/"frames.txt").write_text("\n".join(lines))
+                  im.seek(0);poster=out/(name+"-poster.webp");im.convert("RGB").save(poster,"WEBP",quality=90)
+                  p=out/(name+".mp4")
+                  subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","concat","-safe","0","-i",str(tmp/"frames.txt"),"-t",str(duration/1000),"-vf","fps=30","-c:v","libx264","-crf","20","-preset","slow","-pix_fmt","yuv420p","-movflags","+faststart","-an",str(p)],check=True)
+                  result=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration,size","-of","json",str(p)]))["format"]
+                  assert abs(float(result["duration"])-duration/1000)<=.04
+                  assert p.stat().st_size+poster.stat().st_size<len(raw)
+                  logos.append({"file":p.name,"poster":poster.name,"original_bytes":len(raw),"size":p.stat().st_size,"poster_size":poster.stat().st_size,"original_ms":duration,"duration":float(result["duration"])})
+          assert any("file" in t for t in thumbs)
+          (out/"manifest.json").write_text(json.dumps({"thumbnails":thumbs,"logos":logos},indent=2))
+          print((out/"manifest.json").read_text())
+          PY
+      - name: Commit new assets only
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- home-v7/
+          git commit -m "Deploy verified V7 homepage media"
+          git push origin HEAD:main
