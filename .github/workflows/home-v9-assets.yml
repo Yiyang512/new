@@ -1,0 +1,81 @@
+name: Deploy homepage V9 transparent animation assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/home-v9-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: homepage-v9-assets
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            home-v9
+            .github/workflows
+          fetch-depth: 1
+      - name: Install image encoder
+        run: python3 -m pip install Pillow
+      - name: Generate verified transparent animation assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, pathlib, urllib.request, json
+          from PIL import Image, ImageSequence
+          out=pathlib.Path("home-v9")
+          if out.exists() and any(out.iterdir()): raise RuntimeError("home-v9 already exists")
+          out.mkdir(exist_ok=True)
+          sources=[
+          ("estude-logo","https://raw.githubusercontent.com/Yiyang512/new/main/estude.gif","e9281caf941d5cf0f4434e66361e6997f1178be28f7c7cf6c134479d70510513",(240,180),55,80),
+          ("global-logo","https://images.payhip.com/o_1junovtt26hr15vmku5madenj36.gif","0ea02647a0b90c4c859b4ca4a9090515308b30eb670dcf3dad0cb23ad075f8af",(720,216),75,90)]
+          def read_frames(raw,size):
+              im=Image.open(io.BytesIO(raw));fs=[];ds=[]
+              loop=im.info.get("loop",1)
+              for f in ImageSequence.Iterator(im):
+                  r=f.convert("RGBA");r.thumbnail(size,Image.Resampling.LANCZOS);fs.append(r);ds.append(f.info.get("duration",100))
+              return fs,ds,loop
+          def check(p,duration,loop):
+              im=Image.open(p);ds=[];alpha=False
+              for f in ImageSequence.Iterator(im):
+                  f.load();ds.append(f.info.get("duration",0));alpha=alpha or f.convert("RGBA").getextrema()[3][0]<255
+              assert sum(ds)==duration and im.info.get("loop")==loop and alpha and im.n_frames>1
+              return dict(file=p.name,size=p.stat().st_size,width=im.width,height=im.height,frames=im.n_frames,duration_ms=sum(ds),loop=loop,alpha=alpha)
+          manifest=[]
+          for name,url,sha,size,q,aq in sources:
+              req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Accept":"*/*"})
+              with urllib.request.urlopen(req,timeout=60) as r:raw=r.read(20_000_001)
+              assert hashlib.sha256(raw).hexdigest()==sha
+              fs,ds,loop=read_frames(raw,size);p=out/(name+".webp")
+              fs[0].save(p,"WEBP",save_all=True,append_images=fs[1:],duration=ds,loop=loop,quality=q,method=4,alpha_quality=aq)
+              result=check(p,sum(ds),loop)
+              assert p.stat().st_size < (2511142 if name=="estude-logo" else 734008)
+              poster=out/(name+"-poster.webp");fs[0].save(poster,"WEBP",quality=88,method=4)
+              entry=dict(source=url,source_sha256=sha,original_bytes=len(raw),files=[result,dict(file=poster.name,size=poster.stat().st_size)])
+              if name=="global-logo":
+                  fs,ds,loop=read_frames(raw,(480,144));ps=[]
+                  for f in fs:
+                      a=f.getchannel("A");qf=f.convert("RGB").quantize(colors=96,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE);pal=qf.getpalette()
+                      qf.putpalette(pal+[0]*(768-len(pal)));qf.paste(255,mask=a.point(lambda x:255 if x<128 else 0));qf.info["transparency"]=255;ps.append(qf)
+                  p=out/"global-logo.gif";ps[0].save(p,"GIF",save_all=True,append_images=ps[1:],duration=ds,loop=loop,transparency=255,disposal=2,optimize=False)
+                  entry["files"].append(check(p,sum(ds),loop))
+                  assert p.stat().st_size < 1000000
+              manifest.append(entry)
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2))
+          print(json.dumps(manifest,indent=2))
+          PY
+      - name: Commit new assets only
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- home-v9/
+          git commit -m "Deploy optimized V9 transparent animation assets"
+          git push origin HEAD:main
