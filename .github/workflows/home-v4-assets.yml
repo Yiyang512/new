@@ -1,0 +1,103 @@
+name: Deploy homepage V4 optimized images
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/home-v4-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: homepage-v4-assets
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            home-v4
+            .github/workflows
+          fetch-depth: 1
+      - name: Install image encoder
+        run: python3 -m pip install Pillow
+      - name: Reproduce verified image variants from public originals
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, io, pathlib, urllib.request, time
+          from PIL import Image, ImageOps, ImageSequence
+          rows = [["https://images.payhip.com/o_1k0tm97731g4h11li1hln1mkp8jo1d.gif","d947d214a45a68ccd5f0e830cfb45edf91a6eb628ce207da3873efaa4039dd14","o_1k0tm97731g4h11li1hln1mkp8jo1d-5192d5f","main"],["https://raw.githubusercontent.com/Yiyang512/new/main/estude.gif","e9281caf941d5cf0f4434e66361e6997f1178be28f7c7cf6c134479d70510513","estude-4370af4","main"],["https://raw.githubusercontent.com/Yiyang512/new/main/telus1.jpg","0d81d7f05b487fe8a4a9d548ff31b6f24e2a649ff84e1475dab001810bedba45","telus1-f744843","main"],["https://vocab1.sfhem-yiyang.workers.dev/","7afa82a703deffae25236ad13734dca32e9ea0b188535eba656f3ffce9f3648f","vocab1-dfbf317","gallery"],["https://yiyang512.github.io/new/12.JPG","120dc2752c26ab8dd613185109d8f6a6d3b46f255e94b867a8df3ad83103fb4d","12-4d5321b","main,gallery"],["https://yiyang512.github.io/new/14.JPG","6c9a22b59788e452d243b9a492c89d71bae01e872127bd219e82baf8f713ade6","14-dc2be9c","main,gallery"],["https://1bg.sfhem-yiyang.workers.dev/","d7feffc4f04ce5ea9edae42f8b6f988d7fc5895a0f0ba29d1f126d37a43f3248","1bg-d365d94","main,mobile"],["https://raw.githubusercontent.com/Yiyang512/new/main/saviour.jpg","84cb952273e805f6ea68627437aa462c35778f39bf81fabb4aeda61828b66f52","saviour-440179e","main,mobile,gallery"],["https://vocab2.sfhem-yiyang.workers.dev/","c960f87b298dee03ffa501844823d8c8fbd0a444942d3287b5a9a440d8353b82","vocab2-40534a8","gallery"],["https://yiyang512.github.io/new/need.jpg","b88bbcbfda68f94aa04ced055cea7bf7291a654a522699d2e8a8edd5161672d0","need-5a7c1a7","main,gallery"],["https://yiyang512.github.io/new/08.JPG","fd8f0b2ea10045ba2eb6f1c4729fe3d2419414137408977fec1968792c48720e","08-a4e7f3a","main,gallery"],["https://yiyang512.github.io/new/04.jpg","93dfd8d8ed5a958b98b3ffc89379b7758485cba6b0567aaa3c973c0f97a92917","04-a781144","main,gallery"],["https://raw.githubusercontent.com/Yiyang512/new/main/vr-senior5.PNG","e216ed5919b120ff9a52ab5f9fc450bac9e0a56b768f165450bc17c1420a8e9f","vr-senior5-00c2c5c","main"],["https://images.payhip.com/o_1k162f73c5bg1bf91m4mj5510k7c.gif","7bebc80e271c9f7f165e6e728d62e91ff9dbe504d44d35878aa73b19133706bb","o_1k162f73c5bg1bf91m4mj5510k7c-c72e395","main"],["https://2bg.sfhem-yiyang.workers.dev/","7cc9ae7ecbd102b3746738b6228a17caca7dc9513e9f262aed179d774e936977","2bg-9e1a4d9","main,mobile"],["https://raw.githubusercontent.com/Yiyang512/new/main/vr-senior3.PNG","0c923ba92f890bb7bd8f366d13a2c9b8bc126e1ac449d069bbdcd093000dd780","vr-senior3-bb7ec91","main"],["https://stamp.sfhem-yiyang.workers.dev/","7fe3c82ec2cba3184e18dab25807d3aba164e6758dcfa28859c7b2ac5012f3be","stamp-afa878e","main"],["https://b611581c.savoirnest.pages.dev/15.jpg","46654cca6c7c00e4b088561f92a77ab6f03964b49884c8de48a922ddfb22a05c","15-5b4145d","main,gallery"],["https://b611581c.savoirnest.pages.dev/11.jpg","74b10183f678f487141281d428a52d5607e4f4c38116781cc98ccce7c9829ef5","11-accbe84","main,gallery"],["https://b611581c.savoirnest.pages.dev/9.jpg","e8280cc5434949ff52a04a18bd3eed546e58f15e03ec39c91d2e6274d61d42a3","9-fb5b0c1","main,gallery"],["https://b611581c.savoirnest.pages.dev/2.jpg","90a0ef0f7af55179b1fa4720c2aa8d239e222c44574d0d7191f68c98cc64279e","2-b51f59a","main,gallery"],["https://b611581c.savoirnest.pages.dev/12.jpg","258c8b0e2ac2b7c85fd2eaf84b7e77ba3676f9bf710f91249218f9e9d66e9703","12-49cf00e","main,gallery"],["https://bbq1.sfhem-yiyang.workers.dev/","34ff9f67bc93d466dbd6053975073dc2ae78c74559d063d018ec49c7e44b454f","bbq1-9b53073","main,gallery"],["https://b611581c.savoirnest.pages.dev/14.jpg","56a0aad260a5ce7273002b43f0a1983a9b189294195aca156375ba25165ef7b9","14-2892def","main,gallery"],["https://b611581c.savoirnest.pages.dev/6.jpg","2d22a4eaaf68b403f553098cc4cf8148cdfde54a81d8e22522629b5da22b011a","6-bd23dac","main,gallery"],["https://bbq3.sfhem-yiyang.workers.dev/","c9375ddbab4aaf75a8b42bb8d4fe516b589d0d811bab53bf9cb8293f7c3edb15","bbq3-88c7547","main,gallery"],["https://bbq2.sfhem-yiyang.workers.dev/","24851f790d8b3a8fbcc03574c6109307e68834c6b0255889714a4dfc3000293e","bbq2-7baea93","main,gallery"],["https://bbq4.sfhem-yiyang.workers.dev/","eaf211922c9472af92ef5ffb59b97374c11f3204b4f17048e5fb7853713657fe","bbq4-81f64a0","main,gallery"],["https://b1-to-b2.sfhem-yiyang.workers.dev/","e946db826070e42e98143f56effeb9a5ea58c03845fd50e3a3532852fd93619c","b1-to-b2-9961f61","main"],["https://zero-to-a2.sfhem-yiyang.workers.dev/","f95d078ebbe6062d8b8db8b3ba74da4311006b9e05922d6e97fded815e2e06f2","zero-to-a2-6978618","main"],["https://r2.motionsites.dev/motionsites/assets/01ef05603646.jpg","261c581d7cb060ce5fb6d3415b73ee54828ac88106d6b265b779fadf7345971b","01ef05603646-d98e8f1","main"],["https://zero-to-b2.sfhem-yiyang.workers.dev/","a94c17dc0fb86627fe39666e4f24703b61630237318daefa72d4c866d37acd1c","zero-to-b2-a9ebb93","main"]]
+          out = pathlib.Path("home-v4")
+          if out.exists() and any(out.iterdir()):
+              raise RuntimeError("Existing home-v4 directory is not empty; refusing to overwrite.")
+          out.mkdir(exist_ok=True)
+          def build(row):
+              url, expected, stem, variants = row
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(url, headers={"User-Agent":"Mozilla/5.0", "Accept":"*/*"})
+                      with urllib.request.urlopen(req, timeout=45) as response:
+                          raw = response.read(20_000_001)
+                      if hashlib.sha256(raw).hexdigest() != expected:
+                          raise ValueError("Source changed: " + url)
+                      break
+                  except Exception:
+                      if attempt == 2: raise
+                      time.sleep(2)
+              im = Image.open(io.BytesIO(raw))
+              if im.format == "GIF":
+                  loop = im.info.get("loop", 1)
+                  frames, durations, alpha = [], [], False
+                  for frame in ImageSequence.Iterator(im):
+                      rgba = frame.convert("RGBA")
+                      alpha = alpha or rgba.getextrema()[3][0] < 255
+                      rgba.thumbnail((400,400),Image.Resampling.LANCZOS)
+                      frames.append(rgba); durations.append(frame.info.get("duration",100))
+                  p = out / (stem + ".webp")
+                  frames[0].save(p,format="WEBP",save_all=True,append_images=frames[1:],duration=durations,loop=loop,quality=72,method=3,alpha_quality=100)
+                  test = Image.open(p)
+                  ds, has_alpha = [], False
+                  for fr in ImageSequence.Iterator(test):
+                      fr.load(); ds.append(fr.info.get("duration",0))
+                      has_alpha = has_alpha or fr.convert("RGBA").getextrema()[3][0]<255
+                  assert sum(ds)==sum(durations) and test.info.get("loop")==loop and (not alpha or has_alpha)
+              else:
+                  hero = "mobile" in variants
+                  im = ImageOps.exif_transpose(im)
+                  icc = im.info.get("icc_profile")
+                  im = im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB")
+                  size = 2400 if hero else (1600 if "vocab" in url else 1440)
+                  im.thumbnail((size,size),Image.Resampling.LANCZOS)
+                  kw = {"icc_profile":icc} if icc else {}
+                  for variant in variants.split(","):
+                      pic = im.copy()
+                      suffix = "" if variant == "main" else "-" + variant
+                      quality = 87 if hero or "vocab" in url else 84
+                      if variant == "mobile":
+                          pic.thumbnail((1280,1280),Image.Resampling.LANCZOS); quality = 85
+                      if variant == "gallery" or "stamp.sfhem" in url:
+                          pic.thumbnail((640,640),Image.Resampling.LANCZOS)
+                          if variant == "gallery": quality = 80
+                      p = out / (stem + suffix + ".webp")
+                      pic.save(p, "WEBP", quality=quality, method=4, **kw)
+                      with Image.open(p) as check: check.verify()
+              print("Validated and converted", stem, flush=True)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              list(pool.map(build, rows))
+          expected = {stem + ("" if v=="main" else "-"+v) + ".webp" for _,_,stem,vs in rows for v in vs.split(",")}
+          assert len(expected)==52
+          assert {p.name for p in out.iterdir()}==expected
+          print("Verified 52 optimized assets",sum(p.stat().st_size for p in out.iterdir()))
+          PY
+      - name: Commit new assets only
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- home-v4/
+          git commit -m "Deploy 52 optimized homepage V4 WebP assets"
+          git push origin HEAD:main
